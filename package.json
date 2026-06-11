@@ -1,8 +1,8 @@
 {
-  "name": "israeli-bank-scrapers",
-  "version": "1.0.4",
-  "private": true,
-  "description": "Provide scrapers for all major Israeli banks and credit card companies",
+  "name": "@dan-dr/israeli-bank-scrapers",
+  "version": "6.7.5-dan.1",
+  "private": false,
+  "description": "Hardened fork of Israeli bank scrapers with Hapoalim OTP and Isracard/Amex WAF handling",
   "engines": {
     "node": ">= 22.13.0"
   },
@@ -32,7 +32,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/eshaham/israeli-bank-scrapers.git"
+    "url": "git+https://github.com/dan-dr/israeli-bank-scrapers.git"
   },
   "keywords": [
     "israel",
@@ -42,9 +42,9 @@
   "author": "Elad Shaham",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/eshaham/israeli-bank-scrapers/issues"
+    "url": "https://github.com/dan-dr/israeli-bank-scrapers/issues"
   },
-  "homepage": "https://github.com/eshaham/israeli-bank-scrapers#readme",
+  "homepage": "https://github.com/dan-dr/israeli-bank-scrapers#readme",
   "devDependencies": {
     "@babel/cli": "^7.4.4",
     "@babel/core": "^7.4.5",
@@ -81,6 +81,7 @@
     "puppeteer": "^24.40.0"
   },
   "files": [
-    "lib/**/*"
+    "lib/**/*",
+    "!lib/**/*.test.*"
   ]
 }

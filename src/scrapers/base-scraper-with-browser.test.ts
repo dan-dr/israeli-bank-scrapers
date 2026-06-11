@@ -1,3 +1,5 @@
+import { type BrowserContext, type Page } from 'puppeteer';
+import { CompanyTypes } from '../definitions';
 import { extendAsyncTimeout, getTestsConfig } from '../tests/tests-utils';
 import { BaseScraperWithBrowser } from './base-scraper-with-browser';
 
@@ -49,5 +51,66 @@ describe('Base scraper with browser', () => {
       await baseScraperWithBrowser.terminate(false);
       throw e;
     }
+  });
+
+  test('restores device trust before login', async () => {
+    const setCookie = jest.fn().mockResolvedValue(undefined);
+    const goto = jest.fn().mockResolvedValue(undefined);
+    const page = {
+      setCacheEnabled: jest.fn().mockResolvedValue(undefined),
+      setViewport: jest.fn().mockResolvedValue(undefined),
+      on: jest.fn(),
+      close: jest.fn().mockResolvedValue(undefined),
+      setCookie,
+      goto,
+      evaluate: jest.fn().mockResolvedValue(undefined),
+    } as unknown as Page;
+    const browserContext = {
+      newPage: jest.fn().mockResolvedValue(page),
+    } as unknown as BrowserContext;
+    const scraper = new BaseScraperWithBrowser({
+      companyId: CompanyTypes.hapoalim,
+      startDate: new Date(),
+      browserContext,
+      deviceTrustData: {
+        cookies: [{ name: 'device', value: 'trusted', domain: '.bankhapoalim.co.il' }],
+        localStorage: { trustedDevice: 'true' },
+      },
+    });
+
+    await scraper.initialize();
+
+    expect(setCookie).toHaveBeenCalledWith({
+      name: 'device',
+      value: 'trusted',
+      domain: '.bankhapoalim.co.il',
+    });
+    expect(goto).toHaveBeenCalledWith('https://bankhapoalim.co.il', {
+      waitUntil: 'domcontentloaded',
+    });
+  });
+
+  test('continues when stored device trust is invalid', async () => {
+    const page = {
+      setCacheEnabled: jest.fn().mockResolvedValue(undefined),
+      setViewport: jest.fn().mockResolvedValue(undefined),
+      on: jest.fn(),
+      close: jest.fn().mockResolvedValue(undefined),
+      setCookie: jest.fn().mockRejectedValue(new Error('invalid cookie')),
+    } as unknown as Page;
+    const browserContext = {
+      newPage: jest.fn().mockResolvedValue(page),
+    } as unknown as BrowserContext;
+    const scraper = new BaseScraperWithBrowser({
+      companyId: CompanyTypes.hapoalim,
+      startDate: new Date(),
+      browserContext,
+      deviceTrustData: {
+        cookies: [{ name: 'device', value: 'stale', domain: '.bankhapoalim.co.il' }],
+        localStorage: {},
+      },
+    });
+
+    await expect(scraper.initialize()).resolves.toBeUndefined();
   });
 });

@@ -10,6 +10,18 @@
 > Important!
 > 
 > The scrapers are set to use timezone `Asia/Jerusalem` to avoid conflicts in case you're running the scrapers outside Israel.
+
+## Dan's fork
+
+This fork packages pending Hapoalim OTP/device-trust and Isracard/Amex anti-automation fixes, plus the related review hardening.
+
+Based on upstream contributions from [@eyaleng](https://github.com/eyaleng), [@avivghilai](https://github.com/avivghilai), and [@imrman](https://github.com/imrman).
+
+```sh
+npm install @dan-dr/israeli-bank-scrapers
+```
+
+Use `@dan-dr/israeli-bank-scrapers` as the import path. The upstream documentation below otherwise applies unchanged.
  
 # What's here?
 What you can find here is scrapers for all major Israeli banks and credit card companies. That's the plan at least.

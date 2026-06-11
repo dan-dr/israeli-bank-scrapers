@@ -355,17 +355,7 @@ class BaseScraperWithBrowser<TCredentials extends ScraperCredentials> extends Ba
   }
 
   private async extractDeviceTrustData(): Promise<DeviceTrustData> {
-    const rawCookies = await this.page.cookies();
-    const cookies = rawCookies.map(({ name, value, domain, path, expires, httpOnly, secure, sameSite }) => ({
-      name,
-      value,
-      domain,
-      path,
-      expires,
-      httpOnly,
-      secure,
-      sameSite: sameSite as DeviceTrustData['cookies'][number]['sameSite'],
-    }));
+    const cookies = await this.page.cookies();
 
     const localStorage = await this.page.evaluate(() => {
       const items: Record<string, string> = {};

@@ -1,6 +1,39 @@
 import { type Page } from 'puppeteer';
 
 const JSON_CONTENT_TYPE = 'application/json';
+const AUTOMATION_BLOCK_MARKERS = ['block automation', 'sorry, you have been blocked'];
+
+type PageFetchResponse = {
+  body: string | null;
+  status: number;
+};
+
+export class AutomationBlockedError extends Error {
+  override name = 'AutomationBlockedError';
+}
+
+export class ProviderRateLimitError extends Error {
+  override name = 'ProviderRateLimitError';
+}
+
+function responseSnippet(body: string) {
+  return body.replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+function assertRequestNotBlocked(url: string, { body, status }: PageFetchResponse) {
+  if (body === null) return;
+
+  const snippet = responseSnippet(body);
+  const isAutomationBlock = AUTOMATION_BLOCK_MARKERS.some(marker => body.toLowerCase().includes(marker));
+  if (isAutomationBlock) {
+    throw new AutomationBlockedError(
+      `Provider blocked the automated request. url: ${url}, status: ${status}, body: ${snippet}`,
+    );
+  }
+  if (status === 429) {
+    throw new ProviderRateLimitError(`Provider rate limited the request. url: ${url}, status: ${status}`);
+  }
+}
 
 function getJsonHeaders() {
   return {
@@ -59,24 +92,22 @@ export async function fetchGetWithinPage<TResult>(
   url: string,
   ignoreErrors = false,
 ): Promise<TResult | null> {
-  const [result, status] = await page.evaluate(async innerUrl => {
+  const response = await page.evaluate(async innerUrl => {
     let response: Response | undefined;
     try {
       response = await fetch(innerUrl, { credentials: 'include' });
       if (response.status === 204) {
-        return [null, response.status] as const;
+        return { body: null, status: response.status };
       }
-      return [await response.text(), response.status] as const;
+      return { body: await response.text(), status: response.status };
     } catch (e) {
       throw new Error(
         `fetchGetWithinPage error: ${e instanceof Error ? `${e.message}\n${e.stack}` : String(e)}, url: ${innerUrl}, status: ${response?.status}`,
       );
     }
   }, url);
-  if (result !== null && result.includes('Block Automation')) {
-    const errorBody = result.substring(0, 200);
-    throw new Error(`AutomationBlockedError: Provider blocked the headless request. url: ${url}, status: ${status}, body: ${errorBody}`);
-  }
+  assertRequestNotBlocked(url, response);
+  const { body: result, status } = response;
   if (result !== null) {
     try {
       return JSON.parse(result);
@@ -98,7 +129,7 @@ export async function fetchPostWithinPage<TResult>(
   extraHeaders: Record<string, any> = {},
   ignoreErrors = false,
 ): Promise<TResult | null> {
-  const result = await page.evaluate(
+  const response = await page.evaluate(
     async (innerUrl: string, innerData: Record<string, any>, innerExtraHeaders: Record<string, any>) => {
       const response = await fetch(innerUrl, {
         method: 'POST',
@@ -111,19 +142,16 @@ export async function fetchPostWithinPage<TResult>(
         ),
       });
       if (response.status === 204) {
-        return null;
+        return { body: null, status: response.status };
       }
-      return response.text();
+      return { body: await response.text(), status: response.status };
     },
     url,
     data,
     extraHeaders,
   );
-
-  if (result !== null && result.includes('Block Automation')) {
-    const errorBody = result.substring(0, 200);
-    throw new Error(`AutomationBlockedError: Provider blocked the headless request. url: ${url}, body: ${errorBody}`);
-  }
+  assertRequestNotBlocked(url, response);
+  const { body: result, status } = response;
   try {
     if (result !== null) {
       return JSON.parse(result);
@@ -131,7 +159,7 @@ export async function fetchPostWithinPage<TResult>(
   } catch (e) {
     if (!ignoreErrors) {
       throw new Error(
-        `fetchPostWithinPage parse error: ${e instanceof Error ? `${e.message}\n${e.stack}` : String(e)}, url: ${url}, data: ${JSON.stringify(data)}, extraHeaders: ${JSON.stringify(extraHeaders)}, result: ${result}`,
+        `fetchPostWithinPage parse error: ${e instanceof Error ? `${e.message}\n${e.stack}` : String(e)}, url: ${url}, result: ${responseSnippet(result ?? '')}, status: ${status}`,
       );
     }
   }
